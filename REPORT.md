@@ -79,12 +79,12 @@ Retrieval chỉ dùng BM25 (`EMBED_MODEL` tắt), top-6 chunk, chạy trên cả
 | q07 (aggregation) | graph-centrality | 1/1 (#1) | 1/1 (#2) |
 | q09 (cross_component) | basics-combos, basics-map-mode | 1/2 (#2) | 1/2 (#1) |
 | q10 (cross_component) | basics-map-mode, features-3d-view | 1/2 (#3) | 1/2 (#1) |
-| q11 (conflict) | about-security, features-pdf-export, third-party-libraries | 2/3 (#2) | **3/3** (#1) |
+| q11 (conflict) | about-security, features-pdf-export, third-party-libraries | 2/3 (#2) | 3/3 (#1) |
 | q13 (single_hop) | timeline-js-migration | 1/1 (#2) | 1/1 (#1) |
 | q14 (cross_component) | timeline-js-migration, timeline-react-migration | 2/2 (#1) | 2/2 (#1) |
 | q18 (multi_hop) | about-deprecation-process, installing-upgrading | 1/2 (#2) | 1/2 (#3) |
 | q23 (multi_hop) | about-performance, basics-combos, basics-layout-basics | 3/3 (#1) | 3/3 (#1) |
-| **Tổng 23 câu** | | có gold: 23/23 · recall TB 0.92 · gold ở #1: 17/23 | có gold: 23/23 · recall TB 0.93 · gold ở #1: 21/23 |
+| Tổng 23 câu | | có gold: 23/23 · recall TB 0.92 · gold ở #1: 17/23 | có gold: 23/23 · recall TB 0.93 · gold ở #1: 21/23 |
 
 Chạy end-to-end flat RAG (cùng `generate()`, chỉ đổi `strategy=`) trên 3 câu khó:
 
@@ -103,13 +103,33 @@ Vì sao breadcrumb và tokenizer tách `camelCase` giúp BM25?
 
 ## 3. Agentic loop
 
+Cài đặt: search ban đầu lấy top-4 chunk `heading`, judge dùng `MODEL_FAST`, `max_steps=4`, evidence cắt ở 14 000 ký tự. Judge trả JSON lỗi hoặc `action` lạ thì fallback về `answer`, và `sufficient=true` luôn ép `action=answer`. Vòng lặp dừng khi (1) judge chọn `answer`, (2) hành động không thêm evidence mới (kẹt), hoặc (3) hết `max_steps`. Chạy trên cả 25 câu:
+
 | Câu | Số bước | Chuỗi hành động | Dừng vì |
 |---|---|---|---|
-| (dừng ngay bước 1) | | | |
-| (phải `follow_links`) | | | |
-| q24 hoặc q25 | | | |
+| q01 (dừng ngay bước 1) | 1 | `search(question)` → judge: `sufficient=true` → `answer` | Đủ ngữ cảnh: chunk `WebGL > How to check…` đã chứa `GraphNexus.webGLSupport()`; trả lời đúng |
+| q07 (phải `follow_links`) | 3 | `follow_links(graph-nexus-features-graph-centrality)` (+1 mục) → `open_page(graph-nexus-features-graph-centrality)` (+1 mục) → `answer` | Đủ ngữ cảnh sau khi mở cả trang centrality (snippet ban đầu không nêu đủ cả 3 measure) |
+| q24 (unanswerable) | 2 | `search("commercial license cost")` (+1 chunk không liên quan) → `search("pricing")` (+0) | Kẹt (không có evidence mới), `sufficient=false` → "The documentation does not cover this." |
+| q25 (unanswerable) | 1 | `search("Svelte")` (+0) | Kẹt ngay bước 1, `sufficient=false` → "The documentation does not cover this." |
+
+Phân bố trên 25 câu: 22 câu dừng ngay bước 1 với `sufficient=true`, 1 câu (q07) cần 3 bước, 2 câu unanswerable dừng vì kẹt. Không câu nào chạm `max_steps`.
 
 Agentic tốn thêm bao nhiêu lời gọi LLM / token so với flat?
+
+| Trung bình / câu (25 câu) | flat | agentic | chênh lệch |
+|---|---|---|---|
+| Lời gọi LLM | 1.00 | 2.12 | +1.12 (+112%) |
+| Token vào | 1 051 | 1 842 | +791 (+75%) |
+| Token ra | 48 | 72 | +24 |
+| Thời gian trong LLM (s) | 4.86 | 5.62 | +0.76 |
+
+Phần lớn chi phí thêm là một lời gọi judge (model fast, rẻ hơn strong) cho mỗi câu, kể cả câu dễ. Câu tốn nhất là q07: 4 lời gọi, 5 177 token vào, gấp khoảng 4,4 lần flat (1 175), vì `open_page` đưa nguyên trang vào ngữ cảnh.
+
+Nhận xét:
+- Trên corpus này agentic gần như không tăng recall. Judge kết luận "đủ" ở bước 1 với 22/25 câu, kể cả những câu chỉ có 1/2 trang gold (q09, q10, q18). Lý do là một trang thường đã đủ để trả lời có vẻ đầy đủ.
+- q11 (conflict): judge báo `sufficient=true` ngay, dù prompt dặn "tìm trang thứ hai xác nhận hoặc phủ định". Search ban đầu chỉ lấy top-4 nên trang `features-pdf-export` (phía "không cần thư viện") không có trong evidence (recall 2/3, flat k=6 được 3/3). Agentic vì thế bỏ sót mâu thuẫn. Judge model fast quá dễ dãi, đây là điểm yếu chính của vòng lặp.
+- Lợi ích rõ nhất là ở câu unanswerable: q24/q25 có tín hiệu `sufficient=false` rõ ràng để selective generation (từ chối có căn cứ), thay vì chỉ dựa vào generator tự từ chối như flat. Ở lần chạy này flat cũng từ chối đúng cả hai câu.
+- Như Pi-Serini gợi ý, trước khi thêm embedding nên thử tăng `k` của search ban đầu (4 → 6) hoặc làm judge chặt hơn với câu dạng "does X need Y".
 
 ## 4. Compiled wiki
 
