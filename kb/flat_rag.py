@@ -26,7 +26,9 @@ def format_chunks(chunks: list[dict]) -> str:
     return "\n\n".join(f"[{c['slug']}] {c['text']}" for c in chunks)
 
 
-def generate(question: str, context: str, max_tokens: int = 500) -> str:
+# Gemini's OpenAI-compatible endpoint counts hidden "thinking" tokens against max_tokens: with 500 the
+# visible answer was often cut mid-sentence. Billing is per token actually used, so a high cap is free.
+def generate(question: str, context: str, max_tokens: int = 4000) -> str:
     prompt = f"Context:\n{context}\n\nQuestion: {question}\n\nAnswer:"
     return llm.chat(prompt, system=ANSWER_SYSTEM, tier="strong", max_tokens=max_tokens).strip()
 
@@ -34,7 +36,7 @@ def generate(question: str, context: str, max_tokens: int = 500) -> str:
 def closed_book(question: str) -> dict:
     """No retrieval at all: what does the model 'know' about a fictional SDK? (expect hallucination)"""
     text = llm.chat(f"Question about the Graph Nexus JavaScript SDK: {question}\nAnswer concisely.",
-                    system="You are a helpful JavaScript expert.", tier="strong", max_tokens=500)
+                    system="You are a helpful JavaScript expert.", tier="strong", max_tokens=4000)
     return {"answer": text.strip(), "pages": [], "context_tokens": 0}
 
 

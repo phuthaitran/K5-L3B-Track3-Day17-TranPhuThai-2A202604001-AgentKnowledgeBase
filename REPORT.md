@@ -179,8 +179,35 @@ Kết quả build: 110 trang → 614 facts, 22 trang wiki (+ `index.md`, `_lint.
 
 ## 6. GraphRAG
 
-- q11: trang nào lọt vào subgraph? So với top-6 của flat: …
-- Bỏ hub cut-off thì sao (số node, chất lượng câu trả lời): …
+Cài đặt: seed là các node Symbol/Entity có nhãn xuất hiện trong câu hỏi (khớp nhãn dài trước, nguyên từ, nhãn một từ phải ≥ 4 ký tự) cộng 3 trang BM25 đầu. BFS 2 bước theo cả cạnh vào và ra, bỏ `IN_SECTION`/`NEXT`/`MEMBER_OF`, không đi xuyên node có bậc > 40 (đồ thị có 28 hub như vậy, lớn nhất `page:graph-nexus-api-signatures` bậc 196, `page:graph-nexus-basics-map-mode` 111, `ent:timeline` 83). Ngữ cảnh gồm tối đa 40 fact và 6 passage.
+
+Hai chỉnh sửa so với cách làm trong đề, rút ra từ ablation trên 23 câu có gold (chỉ đo retrieval, recall tính trên trang được gắn passage):
+
+| Cấu hình | Recall trang passage | Node subgraph TB | Token ngữ cảnh TB |
+|---|---|---|---|
+| Theo đề (passage xếp theo số fact trích dẫn) | 0.72 | 201 | 2 746 |
+| + bỏ nhãn quá phổ biến làm seed | 0.72 | 185 | 2 740 |
+| + cộng điểm BM25 khi xếp passage (cấu hình cuối) | 0.92 | 185 | 2 672 |
+| Cấu hình cuối nhưng bỏ hub cut-off | 0.88 | 384 | 2 635 |
+| Tham chiếu: flat top-6 chunk | 0.93 | – | – |
+
+1. Bỏ seed quá chung chung: nhãn có mọi token xuất hiện trong > 30% chunk thì không làm seed. Thực tế chỉ loại `ent:nexus` (tên sản phẩm, có trong 52% chunk). Subgraph TB giảm từ 201 xuống 185 node.
+2. Xếp passage = số fact trích dẫn + 3 × điểm BM25 chuẩn hoá: nếu chỉ đếm fact, các trang có nhiều cạnh LLM (`api-signatures`, `graph-nexus`) chiếm hết 6 chỗ, còn trang BM25 tốt nhất (thường là trang gold) bị đẩy ra. Thay đổi này tăng recall từ 0.72 lên 0.92.
+
+So với flat (cấu hình cuối): graph hơn flat ở q09 và q10 (cross_component; recall 1.0 so với 0.5, vì đi theo cạnh từ `map mode` tới `basics-combos` / `basics-map-mode`), và kém ở q11 (0.67 so với 1.0), q14, q17 (0.5 so với 1.0).
+
+- q11: trang nào lọt vào subgraph? So với top-6 của flat:
+  - Seed: `ent:pdf export` + 3 trang BM25 (`integrations-third-party-libraries`, `about-security`, `basics-architecture`). Subgraph có 82 node / 203 cạnh / 29 trang, chứa cả 3 trang gold.
+  - Facts xếp đầu đều về PDF: `PDF export -[CONFIGURED_BY]-> Chart.export [features-pdf-export]`, `PDF export -[REQUIRES]-> pdfkit.standalone.cjs [installing-upgrading]`… Có 5 fact nhắc tới PDFKit.
+  - 6 passage được chọn: `features-pdf-export`, `features-chart-export`, `graph-nexus`, `basics-map-mode`, `basics-architecture`, `integrations-third-party-libraries`, tức 2/3 trang gold. `about-security` chỉ góp mặt qua fact `PDF chart export -[REQUIRES]-> PDFKit`.
+  - Top-6 của flat: `integrations-third-party-libraries`, `about-security`, `basics-architecture`, `graph-nexus`, `features-chart-export`, `features-pdf-export`, đủ 3/3 trang gold.
+  - Kết quả: cả flat, graph và hybrid đều trả lời "Yes, PDF export requires PDFKit" và không nêu mâu thuẫn. Graph và hybrid còn thêm chi tiết đúng từ `installing-upgrading` (`pdfkit.standalone.cjs`). Nguyên nhân: passage được lấy từ trang `features-pdf-export` là mục Introduction, không phải Dependencies ("None. The PDF writer is built into Nexus…"). Mục Dependencies không chứa từ "third-party" hay "library" nên BM25 không chọn nó, và ontology cũng không có quan hệ biểu diễn ý "không cần phụ thuộc" (mục 5). Phía "không cần thư viện" vì vậy không có trong ngữ cảnh. Chỉ wiki (mục 4), nơi mâu thuẫn đã được biên dịch sẵn, trả lời đúng q11.
+- Bỏ hub cut-off thì sao (số node, chất lượng câu trả lời):
+  - Subgraph tăng gấp đôi: TB 185 lên 384 node; với q11 là 82 node/203 cạnh/29 trang lên 184 node/450 cạnh/77 trang. Lý do là BFS đi xuyên các trang "tổng hợp" như `basics-map-mode` (bậc 111) và `api-signatures` (bậc 196), vốn nối tới hầu hết mọi thứ.
+  - Ngữ cảnh không dài hơn (vẫn bị giới hạn 40 fact / 6 passage), nhưng recall giảm từ 0.92 xuống 0.88, vì có thêm nhiều trang ít liên quan cạnh tranh chỗ passage.
+  - Với q11, câu trả lời gần như giống hệt (vẫn chỉ nêu phía PDFKit), nhưng phải duyệt gấp đôi số node.
+  - Kết luận: hub cut-off không làm mất thông tin hữu ích mà giữ subgraph tập trung. Lợi ích chủ yếu là giảm nhiễu và chi phí duyệt, không phải tăng độ chính xác trên câu này.
+
 
 ## 7. Benchmark
 
