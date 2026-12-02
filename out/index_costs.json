@@ -3,12 +3,12 @@
     "pages": 110,
     "topics": 22,
     "duplicates": 16,
-    "conflict_lines": 6,
-    "calls": 122,
-    "input_tokens": 173853,
-    "output_tokens": 37988,
-    "llm_seconds": 582.2,
-    "cost_usd": 0.3148
+    "conflict_lines": 11,
+    "calls": 132,
+    "input_tokens": 180893,
+    "output_tokens": 42654,
+    "llm_seconds": 612.3,
+    "cost_usd": 0.3522
   },
   "graph": {
     "nodes": 740,

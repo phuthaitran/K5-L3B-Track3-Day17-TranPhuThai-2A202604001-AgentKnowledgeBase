@@ -135,21 +135,23 @@ Nhận xét:
 
 Cài đặt: ghi chú trang bằng `MODEL_FAST` (topic lọc theo tập đóng 22 `TOPICS`; nếu không còn topic hợp lệ thì gán `examples` cho trang ví dụ, còn lại `getting-started`), phát hiện trùng bằng Jaccard trên shingle 5 từ (ngưỡng 0.5, chỉ so trang khác section), biên dịch mỗi topic bằng `MODEL_STRONG` với facts gắn nguồn `[slug]` cộng tối đa 15 facts liên quan từ trang khác.
 
-Kết quả build: 110 trang → 614 facts, 22 trang wiki (+ `index.md`, `_lint.md`). Phát hiện 16 trang gần trùng, tất cả là `graph-nexus-timeline-react-*` → `graph-nexus-timeline-js-*`. Cặp `timeline-*-migration` không bị gộp vì nội dung thật sự khác nhau, nên q14 vẫn còn đủ 2 nguồn. Topic lớn nhất là `timeline-component` (44 trang), nhỏ nhất `troubleshooting`, `timeline-migration` (2 trang).
+Kết quả build (lần 2, xem ghi chú cuối mục): 110 trang → 621 facts, 22 trang wiki (+ `index.md`, `_lint.md`). Phát hiện 16 trang gần trùng, tất cả là `graph-nexus-timeline-react-*` → `graph-nexus-timeline-js-*`. Cặp `timeline-*-migration` không bị gộp vì nội dung thật sự khác nhau, nên q14 vẫn còn đủ 2 nguồn. Topic lớn nhất là `timeline-component`, nhỏ nhất `troubleshooting` và `timeline-migration`.
 
-- Dòng `CONFLICT:` tìm được (trích nguyên văn) và kết quả kiểm tra trên trang gốc: `grep -l CONFLICT data/wiki/*.md` ra 3 trang (`dependencies-security`, `getting-started`, `rendering-performance`), tổng 6 dòng (5 mâu thuẫn khác nhau, mâu thuẫn chế độ render xuất hiện ở 2 topic).
+- Dòng `CONFLICT:` tìm được (trích nguyên văn) và kết quả kiểm tra trên trang gốc: `grep -l CONFLICT data/wiki/*.md` ra 9 trang chủ đề (cộng `_lint.md`), tổng 11 dòng trong `_lint.md`. Gộp các dòng lặp lại (cùng một mâu thuẫn xuất hiện ở nhiều topic), có 7 mâu thuẫn khác nhau:
 
-| # | Dòng `CONFLICT:` (rút gọn từ `_lint.md`) | Kiểm tra trên trang gốc | Kết luận |
-|---|---|---|---|
-| 1 | "`[graph-nexus-about-security]` and `[graph-nexus-integrations-third-party-libraries]` state that using PDF chart export requires importing third-party plugins (PDFKit and optionally SVG-to-PDFKit) vs `[graph-nexus-features-pdf-export]` which states that PDF export has no external dependencies" | `features-pdf-export` mục Dependencies: "None. The PDF writer is built into Nexus, so there is nothing extra to install…"; `about-security`: "Using PDF chart export requires importing PDFKit and optionally SVG-to-PDFKit as third-party plugins"; `third-party-libraries`: "PDF export uses PDFKit and can also use SVG-to-PDFKit" | Mâu thuẫn thật (chính là q11) |
-| 2 | "'auto' is recommended as the default rendering mode `[graph-nexus-about-performance]` vs WebGL is set as the default rendering method `[graph-nexus-basics-architecture]` / Nexus 3.5 and later use WebGL by default `[graph-nexus-integrations-webgl]`" | `about-performance`: "We recommend leaving Nexus in its default 'auto' mode"; `basics-architecture`: "WebGL (default)"; `integrations-webgl`: "Nexus 3.5 and later use WebGL by default" | Mâu thuẫn thật (mặc định là `auto` hay `WebGL`) |
-| 3 | "`[graph-nexus-best-practices-obfuscation-requirements]` specifies that source code must be obscured … bundle size padded by at least 20% vs `[graph-nexus-timeline-js-obfuscation-requirements]` which states that Graph Nexus ships readable ES-module source and does not require obfuscation" | `best-practices-obfuscation-requirements`: "The final file containing Nexus is at least 20% larger…"; `timeline-js-obfuscation-requirements`: "Graph Nexus ships readable ES-module source and does not require obfuscation, bundle-size padding…" | Mâu thuẫn thật, nằm ở hai section khác nhau nên flat RAG khó thấy cùng lúc |
-| 4 | "Graph Nexus has 'no runtime dependencies' … vs 'using map mode requires importing Leaflet as a third-party plugin' [graph-nexus-about-security, graph-nexus-installing-upgrading]. (Note: `site` states that Leaflet ships inside the package…)" | `basics-architecture` tự nói "The only features requiring third-party plugins are optional to use"; nhưng `about-security` ("requires importing Leaflet as a third-party plugin") vs `site` ("Leaflet … ships inside the package") | Một phần đúng: "không phụ thuộc runtime" vs "plugin tuỳ chọn" không mâu thuẫn; mâu thuẫn thật là Leaflet phải import hay có sẵn trong package |
-| 5 | "`[graph-nexus-basics-architecture]` … state that Nexus does not define global variables … vs `[graph-nexus-installing-installing-graph-nexus]` which states that loading Graph Nexus via a script tag defines a global `GraphNexus` object" | `basics-architecture`: "Nexus doesn't … define global variables"; `installing-graph-nexus`: bản UMD "defines a global `GraphNexus`" | Dương tính giả / mâu thuẫn yếu: bản UMD cho script tag luôn cần một namespace toàn cục; đây là ngữ cảnh khác (ESM vs UMD) chứ không phải tài liệu sai |
+| # | Dòng `CONFLICT:` (rút gọn từ `_lint.md`) | Topic | Kiểm tra trên trang gốc | Kết luận |
+|---|---|---|---|---|
+| 1 | "The PDF export writer is described as built-in and requiring no extra dependencies or installations [graph-nexus-features-pdf-export] vs PDF export uses PDFKit and can also use SVG-to-PDFKit [graph-nexus-integrations-third-party-libraries]" | `export` | `features-pdf-export` mục Dependencies: "None. The PDF writer is built into Nexus, so there is nothing extra to install…"; `third-party-libraries`: "PDF export uses PDFKit and can also use SVG-to-PDFKit"; `about-security`: "Using PDF chart export requires importing PDFKit…" | Mâu thuẫn thật (chính là q11) |
+| 2 | "Graph Nexus default rendering mode is 'auto' [graph-nexus-about-performance] vs WebGL is the default graphics rendering method [graph-nexus-basics-architecture] [graph-nexus-integrations-webgl]" | `rendering-performance`, `combos`, `data-loading` | `about-performance`: "We recommend leaving Nexus in its default 'auto' mode"; `basics-architecture`: "WebGL (default)"; `integrations-webgl`: "Nexus 3.5 and later use WebGL by default" | Mâu thuẫn thật (lặp ở 3 topic; ở `combos`/`data-loading` là lạc chủ đề, do facts liên quan được kéo vào) |
+| 3 | "Nexus source code must be obscured … bundle-size padding (at least 20% larger) … [graph-nexus-best-practices-obfuscation-requirements] vs Graph Nexus ships readable ES-module source and does not require obfuscation … [graph-nexus-timeline-js-obfuscation-requirements]" | `dependencies-security` | `best-practices-obfuscation-requirements`: "The final file containing Nexus is at least 20% larger…"; `timeline-js-obfuscation-requirements`: "Graph Nexus ships readable ES-module source and does not require obfuscation…" | Mâu thuẫn thật, ở hai section khác nhau nên flat RAG khó thấy cùng lúc |
+| 4 | "Nexus source code is obfuscated and minified before distribution [graph-nexus-about-security] vs Graph Nexus ships readable ES-module source … [graph-nexus-timeline-js-obfuscation-requirements]" | `dependencies-security` | `about-security`: "Source code is obfuscated and minified before distribution" | Mâu thuẫn thật (mới phát hiện ở lần build 2) |
+| 5 | "Nexus does not depend on third-party libraries … has no runtime dependencies … vs Nexus includes extra dependencies for map mode and PDF export [graph-nexus-installing-using-graph-nexus-with-webpack] and requires importing Leaflet as a third-party plugin for map mode [graph-nexus-about-security]" | `getting-started`, `map-mode`, `build-typescript` | `basics-architecture` tự nói "The only features requiring third-party plugins are optional to use"; `with-webpack`: "Nexus also includes extra dependencies for map mode and PDF export"; `site`: Leaflet "ships inside the package" | Một phần đúng: "không phụ thuộc runtime" vs "plugin tuỳ chọn" không mâu thuẫn; mâu thuẫn thật là Leaflet phải import hay có sẵn trong package |
+| 6 | "Nexus does not define global variables [graph-nexus-basics-architecture] vs the CommonJS/UMD module defines a `GraphNexus` global variable … [graph-nexus-installing-importing-graph-nexus, …]" | `getting-started` | `basics-architecture`: "Nexus doesn't … define global variables"; `installing-graph-nexus`: bản UMD "defines a global `GraphNexus`" | Dương tính giả / mâu thuẫn yếu: bản UMD cho script tag luôn cần một namespace toàn cục (ESM vs UMD), không phải tài liệu sai |
+| 7 | "Graph Nexus React data prop reloads data using `load()` whenever the object reference changes [graph-nexus-integrations-react-reference] vs The Graph Nexus React wrapper calls `set(data)` when data changes [graph-nexus-timeline-react-state-management]" | `frameworks` | `react-reference`: `data` "reloaded with load() whenever the object reference changes"; `timeline-react-state-management`: "The wrapper calls `set(data)` when data changes" | Dương tính giả: một bên là wrapper React của Chart (`load()`), bên kia là wrapper của Timeline (`set()`); hai component khác nhau |
 
-Đánh giá: 3/5 mâu thuẫn là thật, 1 đúng một phần, 1 là dương tính giả. Mâu thuẫn quan trọng nhất cho benchmark (PDF, q11) được tìm ra. Hỏi thử `python -m kb.compile_wiki --ask "Does PDF export need a third-party library?"` thì wiki trả lời "The sources contradict each other on this point…" và trích đủ hai phía, trong khi flat (cả `fixed` và `heading`) và agentic ở mục 2–3 đều chỉ nêu phía PDFKit. Lợi thế này đến từ việc mâu thuẫn đã được "biên dịch sẵn" vào trang wiki `dependencies-security`, chứ không phải lúc hỏi mới phải phát hiện.
+Đánh giá: 4/7 mâu thuẫn là thật, 1 đúng một phần, 2 là dương tính giả. Precision ở mức mâu thuẫn khoảng 57–64% (tính hay không tính trường hợp đúng một phần). Mâu thuẫn quan trọng nhất cho benchmark (PDF, q11) được tìm ra. Hỏi thử `python -m kb.compile_wiki --ask "Does PDF export need a third-party library?"` thì wiki trả lời "The sources contradict each other on this point…" và trích đủ hai phía, trong khi flat (cả `fixed` và `heading`) và agentic ở mục 2–3 đều chỉ nêu phía PDFKit. Lợi thế này đến từ việc mâu thuẫn đã được "biên dịch sẵn" vào trang wiki, chứ không phải lúc hỏi mới phải phát hiện.
 
-- Chi phí index wiki (`out/index_costs.json`): 122 lời gọi (100 fast ghi chú trang + 22 strong biên dịch topic), 173 853 token vào / 37 988 token ra, 582 giây LLM (tuần tự; chạy với 4 worker), ước tính $0.315 theo bảng giá trong `.env`/`config.PRICE`. Lưu ý: 10 trang đầu đã được ghi chú trong lần smoke test `--limit 10` (lưu ở `out/page_notes.json`) nên không bị tính lại; chi phí thật cao hơn thêm khoảng 10 lời gọi fast (không đáng kể, vì giá fast thấp hơn strong ~20 lần). Phần lớn chi phí là 22 lời gọi strong, vì mỗi lời gọi biên dịch đưa vào toàn bộ facts của topic.
+- Chi phí index wiki (`out/index_costs.json`): 132 lời gọi (110 fast ghi chú trang + 22 strong biên dịch topic), 180 893 token vào / 42 654 token ra, 612 giây LLM (tổng thời gian các lời gọi; chạy với 4 worker), ước tính $0.352 theo bảng giá trong `config.PRICE`. Phần lớn chi phí là 22 lời gọi strong, vì mỗi lời gọi biên dịch đưa vào toàn bộ facts của topic.
 
 ## 5. Knowledge graph
 
@@ -211,20 +213,91 @@ So với flat (cấu hình cuối): graph hơn flat ở q09 và q10 (cross_compo
 
 ## 7. Benchmark
 
-Dán bảng chính từ `out/benchmark.md`:
+Chạy `python -m kb.benchmark`: 6 hệ thống × 25 câu = 150 lượt, 0 lỗi. Generator và judge đều là `gemini-3.8-flash`. Bảng chính từ `out/benchmark.md`:
 
 | system | accuracy | gold-page recall | latency (s) | LLM calls | tokens in / out | cost / q (USD) | errors |
 |---|---|---|---|---|---|---|---|
+| closed_book | 30% | 0% | 12.98 | 1.0 | 41 / 123 | 0.0013 | 0 |
+| flat | 92% | 93% | 5.52 | 1.0 | 1051 / 82 | 0.0029 | 0 |
+| agentic | 90% | 92% | 6.47 | 2.1 | 1842 / 98 | 0.0024 | 0 |
+| wiki | 62% | 96% | 6.51 | 1.0 | 2087 / 57 | 0.0047 | 0 |
+| graph | 82% | 90% | 4.85 | 1.0 | 2958 / 72 | 0.0066 | 0 |
+| hybrid | 90% | 98% | 6.91 | 1.0 | 3086 / 74 | 0.0069 | 0 |
 
-1. Hệ thống thắng ở từng loại câu, và vì sao (1–2 câu cụ thể làm dẫn chứng): …
-2. Recall có giải thích được accuracy không? Trường hợp recall cao mà vẫn sai: …
-3. Điểm hoà vốn của wiki / graph (cách tính và kết quả): …
-4. Kiểm tra tay 5 câu: đồng ý với judge …/5. Thiên lệch có thể có khi judge cùng model với generator: …
+Accuracy theo loại câu:
 
-Giới hạn của kết quả (cỡ mẫu, số lần chạy, giá token có thật hay placeholder): …
+| type | closed_book | flat | agentic | wiki | graph | hybrid |
+|---|---|---|---|---|---|---|
+| aggregation (n=2) | 25% | 75% | 100% | 50% | 100% | 100% |
+| conflict (n=1) | 0% | 50% | 50% | 100% | 50% | 50% |
+| cross_component (n=3) | 50% | 100% | 100% | 33% | 67% | 100% |
+| multi_hop (n=4) | 12% | 88% | 88% | 62% | 62% | 88% |
+| single_hop (n=13) | 38% | 96% | 88% | 62% | 88% | 88% |
+| unanswerable (n=2) | 0% | 100% | 100% | 100% | 100% | 100% |
+
+Chi phí index một lần: wiki 132 lời gọi, 180 893 / 42 654 token, $0.352; graph 110 lời gọi, 123 485 / 43 399 token, $0.681.
+
+Khoảng tin cậy 95% cho hiệu accuracy (bootstrap 1 000 lần, lấy mẫu lại 25 câu có hoàn lại, seed 17):
+
+| So sánh | Hiệu | 95% CI | Kết luận |
+|---|---|---|---|
+| flat − closed_book | +62 pp | [+50, +74] | có ý nghĩa |
+| flat − wiki | +30 pp | [+10, +48] | có ý nghĩa |
+| agentic − wiki | +28 pp | [+6, +48] | có ý nghĩa |
+| hybrid − wiki | +28 pp | [+10, +48] | có ý nghĩa |
+| flat − graph | +10 pp | [−2, +22] | chứa 0: chưa đủ bằng chứng |
+| hybrid − graph | +8 pp | [0, +20] | chạm 0: chưa đủ bằng chứng |
+| flat − agentic | +2 pp | [−6, +12] | chứa 0 |
+| flat − hybrid | +2 pp | [−4, +10] | chứa 0 |
+
+Với 25 câu, một câu chiếm 4 pp. Chỉ những chênh lệch khoảng ≥ 25 pp mới chắc chắn có ý nghĩa: retrieval so với closed-book, và nhóm flat/agentic/hybrid so với wiki. Flat, agentic, hybrid và graph không phân biệt được với nhau trên bộ câu hỏi này.
+
+1. Hệ thống thắng ở từng loại câu, và vì sao (1–2 câu cụ thể làm dẫn chứng):
+   - single_hop → flat (96%): câu hỏi gọi đúng tên API/tính năng nên BM25 trên chunk `heading` đã đủ. Ví dụ q13: flat liệt kê đủ các API bị bỏ ở Timeline 2.0, còn agentic lại từ chối ("does not cover") dù đã có cả 2 trang gold (recall 1.0), nên chỉ được 0.
+   - aggregation → agentic / graph / hybrid (100%), flat chỉ 75%. Ví dụ q07: flat chỉ nêu PageRank và EigenCentrality, bỏ sót betweenness (0.5). Agentic `follow_links` rồi `open_page` mở cả trang centrality (mục 3), graph có sẵn fact `EigenCentrality -[IGNORES]-> direction`, nên cả hai được 1.0.
+   - cross_component / multi_hop → flat = agentic = hybrid (100% / 88%). Graph thuần thua ở q14 và q17: cả hai câu graph đều trả lời "does not cover" vì passage rơi vào các trang Timeline khác (q14 recall 0). Hybrid sửa được nhờ thêm chunk BM25.
+   - conflict → wiki (100%), là hệ thống duy nhất nêu được mâu thuẫn PDF ở q11, vì mâu thuẫn đã được biên dịch thành dòng `CONFLICT:` trong bài `export`. Mọi hệ thống khác đều chọn phía PDFKit (0.5), dù flat có đủ 3/3 trang gold.
+   - unanswerable → hoà (100% trừ closed_book): mọi hệ thống có retrieval đều từ chối đúng ở q24/q25.
+   - Dự đoán ở mục 0.3 (flat thua ở multi_hop/cross_component/conflict/unanswerable) chỉ đúng với `conflict`. Corpus nhỏ, câu hỏi nêu đúng thuật ngữ, nên flat k=6 đã lấy đủ trang cho các loại còn lại.
+2. Recall có giải thích được accuracy không? Trường hợp recall cao mà vẫn sai:
+   - Recall giải thích phần dưới, không giải thích phần trên. Khi recall < 1, accuracy giảm rõ, rõ nhất ở graph (0.25 trên 4 câu, so với 0.92 khi recall = 1). Nhưng recall cao không bảo đảm đúng.
+   - Wiki có recall cao nhất nhóm (96%) mà accuracy chỉ 62%. Recall của wiki đo các slug được trích dẫn trong bài wiki, không đo nội dung. Bước nén (tối đa 10 fact/trang) làm mất chi tiết, nên có 7 câu answerable wiki trả lời "does not cover" dù trang gold được trích dẫn: q04, q09, q14, q15, q21, q22, q23. Ví dụ q21: bài wiki không giữ danh sách ngôn ngữ WebGL không hỗ trợ.
+   - Recall = 1 mà vẫn sai ở các hệ thống khác: q11 (flat, hybrid; đủ trang nhưng chọn một phía), q12 (mọi hệ thống bỏ sót "export SVG instead", 0.5), q07 (flat), q13 (agentic từ chối nhầm), q03 (graph/hybrid nói tài liệu "không nêu" kiểu layout dù chunk có ghi force-directed), q19 (hybrid, câu trả lời bị cắt giữa chừng).
+3. Điểm hoà vốn của wiki / graph (cách tính và kết quả):
+   - Công thức: số câu hoà vốn = chi phí index ÷ (chi phí/câu của flat − chi phí/câu của hệ thống có index).
+   - Kết quả: wiki tốn $0.0047/câu, graph $0.0066, hybrid $0.0069, đều đắt hơn flat ($0.0029) vì ngữ cảnh dài hơn (2–3K token so với 1K). Mẫu số âm nên không bao giờ hoà vốn về token.
+   - Chi phí index tương đương khoảng 121 câu flat (wiki) và 233 câu flat (graph).
+   - Lý do duy nhất để trả tiền index là chất lượng trên loại câu cụ thể: wiki là hệ thống duy nhất trả lời đúng câu `conflict`, và `_lint.md` là sản phẩm phụ có giá trị cho người viết tài liệu (4 mâu thuẫn thật, mục 4). Graph và hybrid không vượt flat có ý nghĩa thống kê.
+   - Agentic rẻ hơn flat ($0.0024 so với $0.0029) dù tốn 2,1 lời gọi: lời gọi judge dùng model fast (rẻ ~20 lần), còn lời gọi strong chỉ nhận top-4 chunk thay vì top-6.
+4. Kiểm tra tay 5 câu: đồng ý với judge 4/5:
+
+   | Câu | Judge | Tôi chấm | Ghi chú |
+   |---|---|---|---|
+   | agentic q13 | 0 | 0 | từ chối dù có đủ trang gold |
+   | flat q07 | 0.5 | 0.5 | thiếu betweenness |
+   | wiki q11 | 1 | 1 | nêu đủ hai phía mâu thuẫn |
+   | graph q03 | 0.5 | 0.5 | đúng "organic" nhưng nói tài liệu không ghi force-directed |
+   | closed_book q08 | 1 | 0.5 | "throws an error (or logs a console error/warning)… or disables the map mode": đoán kèm phương án sai, theo `JUDGE_SYSTEM` phải là 0.5 |
+
+   Thiên lệch có thể có khi judge cùng model với generator:
+   - Tự ưu tiên: model chấm cao câu văn giống cách nó viết, đặc biệt các câu trả lời rào đón.
+   - Dễ dãi với câu trả lời dài, tự tin: closed_book được 30% trên một SDK hư cấu, với 3 điểm 1.0 (q08, q10, q22) nhờ đoán đúng từ kiến thức chung về thư viện đồ thị. q08 cho thấy judge bỏ qua phần rào đón sai.
+   - Ngược lại, judge khá nghiêm với câu "does not cover" (luôn 0) và với câu thiếu ý (0.5), nên thiên lệch chủ yếu làm tăng điểm closed_book và câu trả lời dài.
+
+Giới hạn của kết quả:
+- Cỡ mẫu: 25 câu, mỗi câu 4 pp; 5/6 loại câu có n ≤ 4 (conflict chỉ có n = 1), nên accuracy theo loại câu chỉ mang tính minh hoạ.
+- Số lần chạy: chạy một lần, không lặp, và kết quả cache cố định. Model có nhiệt độ mặc định nên chạy lại không cache có thể đổi vài câu (ví dụ agentic q13).
+- Giá token: lấy theo mặc định `PRICE_*` trong `config.py` (strong 2 / 10, fast 0.1 / 0.5 USD cho 1M token), là placeholder, không phải giá thật của Gemini. Tỉ lệ giữa các hệ thống vẫn đúng.
+- Judge: cùng model với generator, chưa có judge độc lập.
+- Cắt cụt: 1/150 câu trả lời (hybrid q19) vẫn bị cắt dù `max_tokens=4000`, do token thinking ẩn.
+- Cấu hình tự chọ: các con số phụ thuộc vào các chỉnh sửa của tôi (graph_rag: lọc seed và điểm BM25 cho passage; ngân sách token). Số liệu Part 3 ở mục 3 được đo trước khi tăng `max_tokens`.
 
 ## 8. Khuyến nghị
 
-> *"Với một bộ tài liệu SDK thật của công ty, tôi sẽ chọn … vì …"*
+> "Với một bộ tài liệu SDK thật của công ty, tôi sẽ chọn flat RAG (BM25 trên chunk theo heading) làm mặc định, kèm một vòng agentic nhẹ cho câu khó, và biên dịch wiki một lần như công cụ lint tài liệu chứ không như hệ thống trả lời vì trên 25 câu, flat đạt 92% với chi phí $0.0029/câu và không cần index, còn graph (82%), hybrid (90%) và agentic (90%) không hơn flat có ý nghĩa thống kê (mọi CI đều chứa 0)."
 
-(3–5 câu, dựa trên số liệu ở mục 7.)
+- Wiki và graph đắt hơn flat ở mỗi câu hỏi ($0.0047 và $0.0066 so với $0.0029), nên chi phí index ($0.35 / $0.68) không bao giờ hoà vốn về token.
+- Wiki thua flat có ý nghĩa (−30 pp, CI [+10, +48]) vì bước nén làm mất chi tiết. Graph thuần còn tự từ chối nhầm (q14, q17).
+- Giá trị riêng của wiki là phát hiện mâu thuẫn: nó là hệ thống duy nhất trả lời đúng q11, và tìm ra 4 mâu thuẫn thật trong tài liệu. Vì vậy tôi sẽ chạy `compile_wiki` định kỳ để sinh `_lint.md` cho người viết tài liệu, và chỉ chuyển sang wiki khi câu hỏi có dạng "tài liệu có nói khác nhau không".
+- Agentic đáng giữ cho câu aggregation (q07: 1.0 so với 0.5 của flat) vì lại rẻ hơn flat ($0.0024/câu). Cần judge chặt hơn để tránh từ chối nhầm như q13.
+- Với corpus lớn hơn hoặc câu hỏi nhiều bước hơn, nên chạy lại benchmark trên tập câu hỏi lớn hơn 25 trước khi đầu tư vào graph.

@@ -90,7 +90,7 @@ def page_notes(page: dict) -> dict:
     prompt = (f"Topic ids (use ONLY these):\n{topic_list}\n\n"
               f"Title: {page['title']}\nSlug: {page['slug']}\nSection: {page.get('section', '')}\n\n"
               f"Markdown:\n{page['markdown'][:6000]}")
-    data = llm.parse_json(llm.chat(prompt, system=NOTES_SYSTEM, tier="fast", max_tokens=1200), default={})
+    data = llm.parse_json(llm.chat(prompt, system=NOTES_SYSTEM, tier="fast", max_tokens=3000), default={})
     if not isinstance(data, dict):
         data = {}
     raw_topics = data.get("topics") or []
@@ -174,7 +174,8 @@ def compile_topic(topic: str, member_facts: list[tuple[str, str]], related_facts
               f"{fmt(related_facts)}\n\n"
               f"Near-duplicate pages (same content, different section; not a conflict by itself):\n{dup_text}\n\n"
               "Write the article now. Check every pair of facts from different sources for contradictions.")
-    return llm.chat(prompt, system=COMPILE_SYSTEM, tier="strong", max_tokens=4000).strip()
+    # Gemini counts hidden thinking tokens against max_tokens: 4000 truncated 6/22 articles
+    return llm.chat(prompt, system=COMPILE_SYSTEM, tier="strong", max_tokens=16000).strip()
 
 
 def build(limit: int | None = None) -> dict:
