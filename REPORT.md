@@ -7,9 +7,32 @@
 ## 0. Đọc repo (mục 0.1)
 
 1. Vì sao benchmark công bằng giữa các hệ thống? Token của các thread song song được cộng vào đâu?
+Benchmark công bằng ở chỗ mọi hệ thống đều gọi chung chat(), nên dùng cùng client, model và giới hạn max_tokens; khác biệt chính là context được đưa vào. Cache cũng dùng khóa dựa trên model, system prompt, prompt và max_tokens; khi cache hit, token và độ trễ ban đầu vẫn được tính lại để kết quả rerun dễ so sánh.
+
+Token từ các thread song song được cộng vào bộ đếm `Usage` của thread gọi `imap()`. Mỗi worker có bộ đếm riêng; khi xong, `imap()` gộp calls, token, latency và token theo tier vào bộ đếm của thread cha, dưới khóa đồng bộ. Trong benchmark, bộ đếm này thuộc ngữ cảnh xử lý câu hỏi hiện tại.
+
 2. Metadata của một trang trong `data/raw/`; `prev/next`, `links`, `symbols` dùng ở phần nào?
+Mỗi trang markdown trong data/raw/ có metadata:
+
+- url, title, section
+- prev, next: slug của trang trước/sau trong thứ tự điều hướng
+- links: slug các trang tài liệu được liên kết
+- symbols: tên API lấy từ anchor, ví dụ Chart.expand
+
+Các trường này được lưu ở header YAML-like, phía trên nội dung markdown. prev/next và links được dùng trong phần xây knowledge graph: tạo cạnh NEXT và LINKS_TO. Agentic RAG cũng dùng links và next để tìm trang tiếp theo khi cần mở rộng bằng follow_links. symbols được dùng ở phần graph để tạo cạnh MENTIONS từ trang tới symbol và MEMBER_OF từ symbol tới object; chúng cũng giúp GraphRAG có thực thể API làm điểm bắt đầu mở rộng.
+
 3. Các loại câu hỏi trong `questions.json`; loại nào bạn đoán flat RAG sẽ thua (ghi lại để đối chiếu ở mục 7)?
 
+Có 25 câu hỏi, thuộc các loại:
+
+- `single_hop` (13): thường trả lời từ một trang.
+- `multi_hop` (4): cần kết hợp nhiều thông tin hoặc trang.
+- `aggregation` (2): cần tổng hợp nhiều mục/đặc tính.
+- `cross_component` (3): cần nối thông tin giữa các thành phần/tính năng.
+- `conflict` (1): tài liệu có mâu thuẫn, cần nêu rõ thay vì chọn một phía.
+- `unanswerable` (2): tài liệu không cung cấp câu trả lời, hệ thống nên từ chối đoán.
+
+Tôi đoán flat RAG dễ thua nhất ở `multi_hop`, `cross_component`, `conflict` và `unanswerable`: flat RAG thường truy xuất một lượt, nên có thể thiếu trang để ghép thông tin hoặc đối chiếu mâu thuẫn; với câu không trả lời được, nó cũng dễ suy diễn thay vì abstain. `aggregation` cũng có thể khó nếu cần đủ các mục, nhưng không nhất thiết khó bằng các loại trên.
 ## 1. Khám phá corpus
 
 | Section | Số trang |
@@ -45,11 +68,38 @@ Nhận xét (2–4 câu): đặc điểm nào làm chunk-level retrieval khó?
 
 ## 2. Chunking, BM25, flat RAG
 
+Thống kê chunk: `fixed` (1200 ký tự, overlap 200) cho 499 chunk, trung vị 1200 ký tự; `heading` cho 808 chunk, trung vị 386 ký tự, dài nhất 3578 ký tự (một code block không được cắt đôi).
+
+Retrieval chỉ dùng BM25 (`EMBED_MODEL` tắt), top-6 chunk, chạy trên cả 23 câu có gold (q24, q25 là unanswerable). Ô ghi `số gold trúng / tổng gold (hạng của trang gold đầu tiên)`:
+
 | Câu hỏi | Gold page | `fixed` top-6 có gold? | `heading` top-6 có gold? |
 |---|---|---|---|
-| … | … | … | … |
+| q01 (single_hop) | integrations-webgl | 1/1 (#1) | 1/1 (#1) |
+| q06 (multi_hop) | graph-centrality, self-links | 2/2 (#2) | 2/2 (#1) |
+| q07 (aggregation) | graph-centrality | 1/1 (#1) | 1/1 (#2) |
+| q09 (cross_component) | basics-combos, basics-map-mode | 1/2 (#2) | 1/2 (#1) |
+| q10 (cross_component) | basics-map-mode, features-3d-view | 1/2 (#3) | 1/2 (#1) |
+| q11 (conflict) | about-security, features-pdf-export, third-party-libraries | 2/3 (#2) | **3/3** (#1) |
+| q13 (single_hop) | timeline-js-migration | 1/1 (#2) | 1/1 (#1) |
+| q14 (cross_component) | timeline-js-migration, timeline-react-migration | 2/2 (#1) | 2/2 (#1) |
+| q18 (multi_hop) | about-deprecation-process, installing-upgrading | 1/2 (#2) | 1/2 (#3) |
+| q23 (multi_hop) | about-performance, basics-combos, basics-layout-basics | 3/3 (#1) | 3/3 (#1) |
+| **Tổng 23 câu** | | có gold: 23/23 · recall TB 0.92 · gold ở #1: 17/23 | có gold: 23/23 · recall TB 0.93 · gold ở #1: 21/23 |
+
+Chạy end-to-end flat RAG (cùng `generate()`, chỉ đổi `strategy=`) trên 3 câu khó:
+
+| Câu | `fixed` | `heading` |
+|---|---|---|
+| q09 | Đúng (combo đóng khi sang map, mở lại khi về), ~1835 token ngữ cảnh | Đúng, ~1779 token |
+| q10 | Sai: "The documentation does not cover this." dù trang `features-3d-view` có ở hạng 3, ~1834 token | Đúng: "Map mode is always 2D, `view3d` is ignored", ~952 token |
+| q11 | Chỉ nêu phía PDFKit, câu trả lời bị cắt giữa chừng, không có trang `pdf-export` | Lấy đủ cả 3 trang gold nhưng vẫn chỉ nêu phía PDFKit, không phát hiện mâu thuẫn, ~876 token |
+
+Nhận xét: ở mức "có gold trong top-6" hai chiến lược hoà (23/23), vì corpus nhỏ và câu hỏi chứa từ khoá khá đặc thù. Khác biệt nằm ở thứ hạng và độ sạch ngữ cảnh: `heading` đưa trang gold lên hạng 1 ở 21/23 câu so với 17/23, và với cùng k=6 thì ngữ cảnh ngắn hơn gần một nửa (q10: 952 so với 1834 token) vì mỗi chunk chỉ là một section. Ở q10, chunk `fixed` chứa câu trả lời bị lẫn giữa nhiều nội dung khác nên model từ chối trả lời, còn chunk `heading` "3D View > Limitations" (nơi ghi map mode luôn 2D) đứng hạng 1 và được trả lời đúng. q11 cho thấy giới hạn của flat RAG: dù recall 3/3, generator vẫn chọn một phía thay vì nêu mâu thuẫn, nên recall cao chưa đủ để đúng câu `conflict`.
 
 Vì sao breadcrumb và tokenizer tách `camelCase` giúp BM25?
+
+- Breadcrumb (`PDF Export > Dependencies`) chèn tiêu đề trang và tiêu đề section vào mọi chunk. Một section như "Dependencies" có thân chỉ là "None. The PDF writer is built into Nexus…" sẽ không chứa từ "PDF export"; nhờ breadcrumb, chunk này vẫn khớp các token `pdf`, `export`, `dependencies` của câu hỏi, và vì chunk ngắn nên chuẩn hoá độ dài của BM25 (`b=0.75`) cho nó điểm cao. Breadcrumb cũng giúp phân biệt các trang gần trùng như `timeline-js` và `timeline-react` (q14), vì tiêu đề trang khác nhau nằm ngay trong chunk.
+- Tokenizer tách camelCase / dotted name: tài liệu viết `GraphNexus.webGLSupport()`, còn người hỏi viết "check WebGL support". Tokenizer sinh ra cả `graphnexus.webglsupport`, `webglsupport` lẫn `web`, `gl`, `support`, nên câu hỏi tự nhiên vẫn khớp được tên API (q01: chunk "How to check if your environment supports WebGL" đứng #1). Ngược lại, khi câu hỏi chứa đúng tên API (`setMapMode`, `selfLinks`), token đầy đủ hiếm nên có idf cao và kéo đúng trang lên đầu.
 
 ## 3. Agentic loop
 
