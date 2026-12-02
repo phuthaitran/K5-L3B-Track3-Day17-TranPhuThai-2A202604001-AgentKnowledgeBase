@@ -153,13 +153,29 @@ Kết quả build: 110 trang → 614 facts, 22 trang wiki (+ `index.md`, `_lint.
 
 ## 5. Knowledge graph
 
+Đồ thị đầy đủ (`python -m kb.graph_build`): 740 node / 3 012 cạnh. Chỉ lớp (a)+(c) (`--no-llm`): 398 node / 1 398 cạnh (RELATED chỉ có 156 cạnh vì chỉ dựa vào `MENTIONS`).
+
 | Loại node / quan hệ | Số lượng | Lớp |
 |---|---|---|
-| … | … | … |
+| Node `Page` / `Section` / `Symbol` / `Object` | 110 / 11 / 266 / 11 | deterministic |
+| Node thực thể LLM (`ent:`): `Option` 118, `Feature` 67, `Method` 48, `Value` 35, `Event` 27, `Library` 25, `Component` 13, `Mode` 9 | 342 | llm |
+| `MENTIONS` (page → symbol) | 434 | deterministic |
+| `LINKS_TO` | 347 | deterministic |
+| `MEMBER_OF` (symbol → object) | 256 | deterministic |
+| `IN_SECTION` | 110 | deterministic |
+| `NEXT` | 95 | deterministic |
+| `CONFIGURED_BY` 198, `PART_OF` 141, `REQUIRES` 62, `DEFAULT_IS` 55, `ALTERNATIVE_TO` 31, `IGNORES` 23, `INCOMPATIBLE_WITH` 19, `REPLACED_BY` 16 | 545 | llm |
+| `MENTIONED_IN` (entity → page) | 705 | derived |
+| `RELATED` (page ↔ page, có `weight`) | 520 | derived |
 
-- Tỉ lệ triple bị loại: sai ontology …%, sai evidence …%.
-- 3 triple hữu ích nhất: …
-- 1 triple sai lọt qua bộ lọc, và vì sao lọt: …
+99/545 cạnh LLM được nối vào node `sym:` có sẵn (trùng tên API sau `canon()`), còn lại tạo node `ent:` mới. Lớp LLM nhờ vậy làm `RELATED` tăng từ 156 lên 520 cạnh. Chi phí index graph (`out/index_costs.json`): 110 lời gọi strong, 123 485 token vào / 43 399 token ra, ≈ $0.68, 1 587 giây LLM. Tức khoảng gấp đôi wiki ($0.315), vì mọi lời gọi đều dùng model strong.
+
+- Tỉ lệ triple bị loại: sai ontology 0%, sai evidence 0% (0/545 item thô; không có head/tail rỗng, không có kiểu thực thể lạ cần ép về `Feature`). Model strong tuân thủ ontology đóng rất tốt, còn 15 trang (chủ yếu trang `examples-*`) model chủ động trả `[]`. Tuy vậy, bộ lọc evidence khá lỏng: chỉ 382/545 (70%) evidence là chuỗi con chính xác của trang, 163/545 (30%) chỉ qua nhờ ngưỡng ≥ 70% từ trùng. Ví dụ là các trích dẫn bị model "ghép" bằng dấu `...` từ hai chỗ khác nhau trong trang (`About node styles ... Custom shaped nodes: …`).
+- 3 triple hữu ích nhất:
+  1. `view3d —INCOMPATIBLE_WITH→ map mode` [features-3d-view], evidence "Map mode is always 2D: view3d is ignored while a map is shown." Đây chính là đáp án q10, câu mà flat `fixed` trả lời sai ở mục 2.
+  2. `PDF chart export —REQUIRES→ PDFKit` [about-security] (và `PDF export —REQUIRES→ PDFKit` [integrations-third-party-libraries]). Trang `features-pdf-export` chỉ sinh ra các triple `CONFIGURED_BY`/`IGNORES`/`ALTERNATIVE_TO`. Ontology không có quan hệ nào diễn tả "không cần phụ thuộc", nên ý "Dependencies: None" không thành triple. GraphRAG chỉ thấy được mâu thuẫn q11 nếu đoạn văn của trang này cũng được đưa vào ngữ cảnh (Part 6c).
+  3. `EigenCentrality —IGNORES→ direction` [features-graph-centrality], evidence "Link direction does not affect eigencentrality calculations." Đây là phần khó nhất của q07 (aggregation), được lưu thành một fact nguyên tử.
+- 1 triple sai lọt qua bộ lọc, và vì sao lọt: `WebGL —REQUIRES→ GraphNexus.webGLSupport` [integrations-webgl], evidence "To check if your device meets the minimum requirements for WebGL, run GraphNexus.webGLSupport()." Câu trích là thật nên `evidence_ok` cho qua, và `REQUIRES` có trong ontology, nhưng quan hệ thì sai: `webGLSupport()` chỉ là hàm kiểm tra hỗ trợ, WebGL không phụ thuộc vào nó. Bộ lọc chỉ kiểm tra câu trích có tồn tại, không kiểm tra câu trích có ủng hộ quan hệ hay không. Cùng trang còn có `WebGL —DEFAULT_IS→ WebGL` (vòng tự thân vô nghĩa; cả đồ thị có 4 cạnh LLM tự vòng). Ngoài ra còn lỗi entity resolution: `Leaflet` và `Leaflet.js`, `pdfkit.standalone.cjs` và `PDFKit` thành các node khác nhau.
 
 ## 6. GraphRAG
 
